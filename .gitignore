@@ -10,3 +10,4 @@ https/moxyserver.crt
 https/moxyserver.key
 ui/settings.json
 moxy.log*
+__pycache__/
