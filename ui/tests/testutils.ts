@@ -54,6 +54,7 @@ async function setupRoutes(page: Page): Promise<void> {
         payloadFiles: ['/home/testuser/projects/moxyarchive/payloads/example.json'],
         payloadPath: '/home/testuser/projects/moxyarchive/payloads/',
         maxLogEntries: null,
+        maxFreezeTimeMs: 295000,
       }),
     });
   });

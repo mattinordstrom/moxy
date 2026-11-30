@@ -42,6 +42,15 @@ def put_defs(kind, data):
         fail(f"cannot reach moxy at {url} ({exc}). Is moxy running there?")
 
 
+def max_freeze_ms():
+    url = f"{BASE}/settings"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return json.loads(resp.read().decode()).get("maxFreezeTimeMs")
+    except urllib.error.URLError as exc:
+        fail(f"cannot reach moxy at {url} ({exc}). Is moxy running there?")
+
+
 def get_log(since):
     url = f"{BASE}/log?since={since}"
     try:
@@ -154,6 +163,11 @@ def cmd_add_mock(args):
         fail("give one of --payload, --payload-file or --payload-from-file")
     if args.payload_from_file and not args.payload_from_file.startswith("/"):
         fail("--payload-from-file must be an absolute path (moxy reads it server-side)")
+    if args.freeze < 0:
+        fail("--freeze must not be negative")
+    max_freeze = max_freeze_ms() if args.freeze else None
+    if max_freeze is not None and args.freeze > max_freeze:
+        fail(f"--freeze {args.freeze} is longer than moxy's server write timeout allows (max {max_freeze} ms)")
 
     entry = {
         "active": True,

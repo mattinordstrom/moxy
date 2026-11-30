@@ -85,6 +85,7 @@ See [claude-skill/README.md](claude-skill/README.md) for how to install it.
 - If no match is found in Json the "Default route" will be used
 - URLs will be matched "if contains", so the order and precision in the json urlpart is important
 - `usePayloadFromFile` picks what a mock responds with: `false` sends `payload` (which may be `null`), `true` sends the file in `payloadFromFile`. Mocks without it use the file only when `payload` is empty or `null`
+- `freezetimems` delays a mock response. It can be at most 295000 (just under the 5 minute server write timeout), a longer value makes the mock answer 500 instead
 - `payload` is sent as `application/json`. Files in `payloadFromFile` get their Content-Type from the file extension, so images, XML, CSS and other files are served with the right type. Files without a known extension are sent as JSON if they contain JSON, otherwise the type is guessed from the content
 - .* can be used in urlpart in mocks and proxies
 - Want to run on https? Check out the README in the https directory

@@ -32,7 +32,7 @@ moxyctl.py add-mock --urlpart /api/users/123 --method GET --status 200 \
     --payload '{"id":123,"name":"Anna"}'
 moxyctl.py add-mock --urlpart /api/report --payload-file ./big.json   # inline a local file
 moxyctl.py add-mock --urlpart /api/report --payload-from-file /abs/path/on/disk.json
-moxyctl.py add-mock --urlpart /api/slow --freeze 30000                # simulate a timeout
+moxyctl.py add-mock --urlpart /api/slow --freeze 30000                # simulate a timeout (max 295000)
 moxyctl.py add-mock --urlpart /api/boom --status 500 --payload '{"error":"nope"}'
 
 moxyctl.py add-proxy --urlpart /api/orders --target http://localhost:8080 --verbose

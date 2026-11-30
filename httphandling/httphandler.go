@@ -31,10 +31,28 @@ var (
 )
 
 var (
-	ServerReadTimeout  = 60
-	ServerWriteTimeout = 60
-	ServerIdleTimeout  = 45
+	ServerReadHeaderTimeout = 10
+	ServerReadTimeout       = 300
+	ServerWriteTimeout      = 300
+	ServerIdleTimeout       = 45
 )
+
+func newServer() *http.Server {
+	return &http.Server{
+		// ReadTimeout is long for slow uploads, so this cuts off clients that send headers slowly to hold connections
+		ReadHeaderTimeout: time.Duration(ServerReadHeaderTimeout) * time.Second,
+		ReadTimeout:       time.Duration(ServerReadTimeout) * time.Second,
+		WriteTimeout:      time.Duration(ServerWriteTimeout) * time.Second,
+		IdleTimeout:       time.Duration(ServerIdleTimeout) * time.Second,
+	}
+}
+
+// Leaves time to write the response after a freeze, before WriteTimeout drops the connection.
+const freezeWriteMargin = 5 * time.Second
+
+func MaxFreezeTimeMS() int {
+	return int((time.Duration(ServerWriteTimeout)*time.Second - freezeWriteMargin).Milliseconds())
+}
 
 func ListenAddrs(allInterfaces bool) []string {
 	port := strconv.Itoa(Port)
@@ -90,11 +108,7 @@ func CreateHTTPListener(sFlag bool, allInterfaces bool) {
 	// http.HandleFunc("/", HTTPHandler)
 	http.HandleFunc("/", RootHandler)
 
-	server := &http.Server{
-		ReadTimeout:  time.Duration(ServerReadTimeout) * time.Second,
-		WriteTimeout: time.Duration(ServerWriteTimeout) * time.Second,
-		IdleTimeout:  time.Duration(ServerIdleTimeout) * time.Second,
-	}
+	server := newServer()
 
 	serveErrs := make(chan error, len(listeners))
 
@@ -422,6 +436,13 @@ func serveMock(resWriter http.ResponseWriter, req *http.Request, mockEntity mode
 	start := time.Now()
 	entry := LogEntry{Type: utils.EventTypeMock, Method: req.Method, URL: redactURL(req.URL.RequestURI()), Rule: mockEntity.URLPart}
 
+	if mockEntity.FreezeTimeMS > MaxFreezeTimeMS() {
+		reportMockError(resWriter, entry, fmt.Errorf("%w: %d in mock for %s, max is %d",
+			errFreezeTooLong, mockEntity.FreezeTimeMS, mockEntity.URLPart, MaxFreezeTimeMS()))
+
+		return
+	}
+
 	if mockEntity.FreezeTimeMS > 0 {
 		time.Sleep(time.Duration(mockEntity.FreezeTimeMS) * time.Millisecond)
 	}
@@ -462,7 +483,10 @@ func serveMock(resWriter http.ResponseWriter, req *http.Request, mockEntity mode
 	fmt.Println(utils.GetMockEventString(mockEntity, true, logPayload))
 }
 
-var errInvalidStatusCode = errors.New("invalid statuscode")
+var (
+	errInvalidStatusCode = errors.New("invalid statuscode")
+	errFreezeTooLong     = errors.New("freezetimems is longer than the server write timeout allows")
+)
 
 const jsonContentType = "application/json"
 

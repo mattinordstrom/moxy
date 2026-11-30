@@ -273,6 +273,9 @@ const fetchSettings = async () => {
         PayloadFromFileModule.setPayloadPath(data['payloadPath']);
         PayloadFromFileModule.setPayloadFiles(data['payloadFiles']);
 
+        const maxFreezeTimeMs = data['maxFreezeTimeMs'];
+        window.MoxyMaxFreezeTimeMs = (typeof maxFreezeTimeMs === 'number') ? maxFreezeTimeMs : null;
+
         const maxLogEntries = data['maxLogEntries'];
         window.MoxyMaxLogEntries = (typeof maxLogEntries === 'number') ? maxLogEntries : null;
         const maxLogLabel = document.getElementById('max-log-entries-label');
@@ -632,6 +635,10 @@ const mockFieldValue = (el, name) => {
 
         if(name === "freezetimems" || name === "statuscode") {
             el.value = Math.abs(parseInt(el.value));
+            if(name === "freezetimems" && window.MoxyMaxFreezeTimeMs != null && parseInt(el.value) > window.MoxyMaxFreezeTimeMs) {
+                logError('freezetimems ' + el.value + ' is longer than the server write timeout allows, set to the max ' + window.MoxyMaxFreezeTimeMs);
+                el.value = window.MoxyMaxFreezeTimeMs;
+            }
             if(name === "statuscode" && (!el.value || el.value === "0")) {
                 el.value = "200";
             }

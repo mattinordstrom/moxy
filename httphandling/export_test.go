@@ -4,6 +4,8 @@ import "sync"
 
 var RewriteProxyRequest = rewriteProxyRequest
 
+var NewServer = newServer
+
 var (
 	UpdateAdminWithLatest = updateAdminWithLatest
 	HandleAdminWebSocket  = handleWebSocket
