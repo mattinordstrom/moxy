@@ -140,6 +140,23 @@ func TestAdminOnlyReachableFromThisMachine(t *testing.T) {
 	}
 }
 
+func TestAdminBlockMessagesNameTheProblem(t *testing.T) {
+	t.Parallel()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, mockdefURL, nil)
+	req.Host = "192.168.0.5:9097"
+	req.RemoteAddr = "192.168.0.7:51202"
+
+	body := testhelper.GetRecorder(req).Body.String()
+	if !strings.Contains(body, "machine moxy runs on (this request came from 192.168.0.7)") || strings.Contains(body, "51202") {
+		t.Errorf("expected the client IP without its port, got %q", body)
+	}
+
+	if res := adminRequest(t, http.MethodGet, "192.168.0.5:9097", nil); !strings.Contains(res.Body.String(), "via localhost or 127.0.0.1, not 192.168.0.5:9097") {
+		t.Errorf("expected the host message to say how to open the admin UI, got %q", res.Body.String())
+	}
+}
+
 func TestAdminWebSocketOnlyFromThisMachine(t *testing.T) {
 	t.Parallel()
 

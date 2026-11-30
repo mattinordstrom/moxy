@@ -16,8 +16,8 @@ import (
 )
 
 var (
-	errHostNotAllowed   = errors.New("host is not localhost")
-	errRemoteNotLocal   = errors.New("admin is only reachable from this machine")
+	errHostNotAllowed   = errors.New("open the admin UI via localhost or 127.0.0.1")
+	errRemoteNotLocal   = errors.New("the admin UI only accepts requests from the machine moxy runs on")
 	errCrossOrigin      = errors.New("cross-origin request")
 	errContentTypeNotOK = errors.New("content type must be application/json")
 )
@@ -30,11 +30,15 @@ func isAdminPath(req *http.Request) bool {
 func checkAdminHost(req *http.Request) error {
 	remoteHost, _, err := net.SplitHostPort(req.RemoteAddr)
 	if remoteIP := net.ParseIP(remoteHost); err != nil || remoteIP == nil || !remoteIP.IsLoopback() {
-		return fmt.Errorf("%w: %s", errRemoteNotLocal, req.RemoteAddr)
+		if err != nil {
+			remoteHost = req.RemoteAddr
+		}
+
+		return fmt.Errorf("%w (this request came from %s)", errRemoteNotLocal, remoteHost)
 	}
 
 	if !isLoopbackHost(req.Host) {
-		return fmt.Errorf("%w: %s", errHostNotAllowed, req.Host)
+		return fmt.Errorf("%w, not %s", errHostNotAllowed, req.Host)
 	}
 
 	return nil
