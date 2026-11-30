@@ -1,31 +1,34 @@
-import { test, expect } from '../testutils';
+import { test, expect, openUI, editField } from '../testutils';
 
 test.describe('freezetimems tests', () => {
-  test('should clamp freezetimems to the max the server allows', async ({ mockedPage: page }) => {
-    const posted: string[] = [];
-    await page.route('**/moxyadminui/mockdef', async (route) => {
-      if (route.request().method() === 'POST') {
-        posted.push(route.request().postData() ?? '');
-        await route.fulfill({ status: 200, body: '' });
-        return;
-      }
-      await route.fallback();
-    });
+  test('should clamp freezetimems to the max the server allows', async ({ page }) => {
+    const ui = await openUI(page);
 
-    await page.locator('#freezetimems_0').fill('600000');
-    await page.locator('#freezetimems_0').blur();
+    await editField(page, '#freezetimems_0', '600000');
 
     await expect(page.locator('#freezetimems_0')).toHaveValue('295000');
     await expect(page.locator('#footer-log')).toContainText('set to the max 295000');
-    await expect.poll(() => posted.length).toBe(1);
-    expect(JSON.parse(posted[0])[0].freezetimems).toBe(295000);
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].freezetimems).toBe(295000);
   });
 
-  test('should keep a freezetimems within the max', async ({ mockedPage: page }) => {
-    await page.locator('#freezetimems_0').fill('120000');
-    await page.locator('#freezetimems_0').blur();
+  test('should keep a freezetimems within the max', async ({ page }) => {
+    const ui = await openUI(page);
 
+    await editField(page, '#freezetimems_0', '120000');
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].freezetimems).toBe(120000);
     await expect(page.locator('#freezetimems_0')).toHaveValue('120000');
     await expect(page.locator('#footer-log')).not.toContainText('set to the max');
+  });
+
+  test('should not clamp when the server sends no max', async ({ page }) => {
+    const ui = await openUI(page, { settings: { maxFreezeTimeMs: null } });
+
+    await editField(page, '#freezetimems_0', '600000');
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].freezetimems).toBe(600000);
   });
 });

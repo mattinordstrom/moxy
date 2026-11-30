@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 
@@ -26,10 +27,7 @@ func TestMain(m *testing.M) {
 
 //nolint:paralleltest // swaps the global forward client
 func TestProxyResponseFail(t *testing.T) {
-	req, err := http.NewRequest(http.MethodGet, "/api/test123", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/test123", nil)
 
 	orig := httphandling.ForwardTransport
 	httphandling.ForwardTransport = &mockTransport{}
@@ -37,6 +35,10 @@ func TestProxyResponseFail(t *testing.T) {
 	t.Cleanup(func() { httphandling.ForwardTransport = orig })
 
 	resRecorder := testhelper.GetRecorder(req)
+
+	if resRecorder.Code != http.StatusBadGateway {
+		t.Errorf("expected 502, got %d", resRecorder.Code)
+	}
 
 	actualBody := resRecorder.Body.String()
 	expectedBody := "Error: No response from http://localhost:8088/api/test123\n"

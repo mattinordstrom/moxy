@@ -35,13 +35,32 @@ func realPNG(t *testing.T) []byte {
 func useMockdef(t *testing.T, mocks []models.Mock) {
 	t.Helper()
 
-	data, err := json.Marshal(mocks)
+	useDefFile(t, &utils.MockFile, marshalDefs(t, mocks))
+}
+
+func useProxydef(t *testing.T, proxies []models.Proxy) {
+	t.Helper()
+
+	useDefFile(t, &utils.ProxyFile, marshalDefs(t, proxies))
+}
+
+func marshalDefs(t *testing.T, defs any) string {
+	t.Helper()
+
+	data, err := json.Marshal(defs)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	path := filepath.Join(t.TempDir(), "mockdef.json")
-	writeFile(t, path, string(data))
+	return string(data)
+}
+
+// Def files are read relative to the repo root, the parent of this package's working directory.
+func useDefFile(t *testing.T, defFile *string, content string) {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "defs.json")
+	writeFile(t, path, content)
 
 	wd, err := os.Getwd()
 	if err != nil {
@@ -53,10 +72,10 @@ func useMockdef(t *testing.T, mocks []models.Mock) {
 		t.Fatal(err)
 	}
 
-	orig := utils.MockFile
-	utils.MockFile = rel
+	orig := *defFile
+	*defFile = rel
 
-	t.Cleanup(func() { utils.MockFile = orig })
+	t.Cleanup(func() { *defFile = orig })
 }
 
 //nolint:paralleltest // swaps the global mock file

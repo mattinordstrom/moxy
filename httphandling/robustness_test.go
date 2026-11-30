@@ -3,8 +3,6 @@ package httphandling_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,23 +58,7 @@ func TestMissingPayloadFromFileReturns500(t *testing.T) {
 func TestAdminWorksWithBrokenMockdef(t *testing.T) {
 	setupArchive(t)
 
-	broken := filepath.Join(t.TempDir(), "broken.json")
-	writeFile(t, broken, `[{"active": tru`)
-
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rel, err := filepath.Rel(filepath.Dir(wd), broken)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	orig := utils.MockFile
-	utils.MockFile = rel
-
-	t.Cleanup(func() { utils.MockFile = orig })
+	useDefFile(t, &utils.MockFile, `[{"active": tru`)
 
 	if res := getMock(t, "/api/test/mocktesting"); res.Code != http.StatusInternalServerError {
 		t.Errorf("expected mock traffic to fail on a broken mockdef, got %d", res.Code)

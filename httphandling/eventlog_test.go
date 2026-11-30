@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mattinordstrom/moxy/httphandling"
+	"github.com/mattinordstrom/moxy/models"
 )
 
 func TestRedactURL(t *testing.T) {
@@ -85,6 +86,8 @@ func TestEventLogRecordsMockWithoutPayload(t *testing.T) {
 func TestEventLogRecordsProxyStatusAndFailures(t *testing.T) {
 	httphandling.ResetEventLog(t)
 	startUpstream(t)
+	// The fixture's invalid regex mock would add an error entry if this is the first test to compile it
+	useMockdef(t, []models.Mock{})
 
 	serveRequest(t, http.MethodPost, "/upstream/echo?session=abc")
 
