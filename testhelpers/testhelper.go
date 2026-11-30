@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/mattinordstrom/moxy/httphandling"
@@ -12,8 +14,15 @@ import (
 )
 
 func SetupTest(m *testing.M) {
-	utils.MockFile = "mockdef_test.json"
-	utils.ProxyFile = "proxydef_test.json"
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		panic("cannot locate the repo root for test fixtures")
+	}
+
+	repoRoot := filepath.Dir(filepath.Dir(thisFile))
+
+	utils.MockFile = filepath.Join(repoRoot, "mockdef_test.json")
+	utils.ProxyFile = filepath.Join(repoRoot, "proxydef_test.json")
 
 	// Run the tests
 	code := m.Run()

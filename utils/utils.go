@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -115,29 +116,17 @@ func GetJSONPayloadFromAbsolutePath(absoluteFilePath string) ([]byte, error) {
 }
 
 func getJSONResultBytes(filename string, absolutePath bool) ([]byte, error) {
-	var fullJSONPath string
-
-	var jsonPath string
-
-	var err error
-
-	if absolutePath {
-		fullJSONPath = filename
-	} else {
-		jsonPath, err = os.Getwd()
-		if err != nil {
-			panic(err)
-		}
-
-		// When debugging tests the path could differ? Cleanup
-		jsonPath = strings.ReplaceAll(jsonPath, "/httphandling", "")
-
-		fullJSONPath = jsonPath + "/" + filename
+	if absolutePath || filepath.IsAbs(filename) {
+		return readJSONFileWithCache(filename)
 	}
 
-	byteValue, err := readJSONFileWithCache(fullJSONPath)
+	workDir, err := os.Getwd()
+	if err != nil {
+		panic(err)
+	}
 
-	return byteValue, err
+	// An absolute cache key, since tests change the working directory between reads
+	return readJSONFileWithCache(filepath.Join(workDir, filename))
 }
 
 func LogError(str string, err error) {

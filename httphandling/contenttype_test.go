@@ -55,25 +55,14 @@ func marshalDefs(t *testing.T, defs any) string {
 	return string(data)
 }
 
-// Def files are read relative to the repo root, the parent of this package's working directory.
 func useDefFile(t *testing.T, defFile *string, content string) {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "defs.json")
 	writeFile(t, path, content)
 
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rel, err := filepath.Rel(filepath.Dir(wd), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	orig := *defFile
-	*defFile = rel
+	*defFile = path
 
 	t.Cleanup(func() { *defFile = orig })
 }

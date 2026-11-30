@@ -114,8 +114,6 @@ func TestGetDefsJSONErrorsNameTheFile(t *testing.T) {
 }
 
 func TestGetMockJSONInDirectoryNamedHTTPHandling(t *testing.T) {
-	t.Skip("bug: getJSONResultBytes strips \"/httphandling\" from the working directory, so a checkout under e.g. ~/httphandling-tools/moxy can't find mockdef.json")
-
 	dir := filepath.Join(t.TempDir(), "httphandling-tools")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
