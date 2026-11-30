@@ -249,7 +249,7 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		var payloadFiles []string
+		payloadFiles := []string{}
 		for _, entry := range payloadFilesInDir {
 			payloadFiles = append(payloadFiles, entry.Name())
 		}

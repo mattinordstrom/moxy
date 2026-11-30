@@ -84,7 +84,7 @@ const PayloadFromFileModule = (() => {
     let payloadFiles = [];
 
     const setPayloadFiles = (data) => {
-        payloadFiles = [...data];
+        payloadFiles = [...(data ?? [])];
     }
 
     const getPayloadFiles = () => [...payloadFiles];

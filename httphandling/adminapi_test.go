@@ -213,6 +213,17 @@ func TestAdminSettings(t *testing.T) {
 		t.Errorf("unexpected settings %+v", settings)
 	}
 
+	empty := filepath.Join(archive, "empty")
+	if err := os.Mkdir(empty, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	config.AppConfig.Defaults.PayloadArchivePath = empty
+
+	if res := getAdmin(t, settingsURL); !strings.Contains(res.Body.String(), `"payloadFiles":[]`) {
+		t.Errorf("expected an empty archive to list [] rather than null, got %q", res.Body.String())
+	}
+
 	config.AppConfig.Defaults.PayloadArchivePath = filepath.Join(archive, "missing")
 
 	if res := getAdmin(t, settingsURL); res.Code != http.StatusInternalServerError {

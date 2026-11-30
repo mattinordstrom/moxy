@@ -450,7 +450,7 @@ const showOnlyMocks = (forceActive) => {
     
 }
 
-const editFileFromMock = (el) => {
+const editFileFromMock = async (el) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if(document.getElementById('payloadFiles').style.display === 'block'){
@@ -460,7 +460,7 @@ const editFileFromMock = (el) => {
     const index = Number(el.id.split('_').slice(-1)[0]);
     const fullPath = document.getElementById('payloadFromFile_'+index).value;
 
-    if(listPayloadFiles('edit_file_btn')) {
+    if(await listPayloadFiles('edit_file_btn')) {
         editFile(null, fullPath);
     }
 }
@@ -509,7 +509,7 @@ const editFile = async (btnEl, fullPath) => {
         return;
     }
 
-    const response = await fetch('/moxyadminui/editpayloadfile?file=' + filename, { cache: 'no-store' });
+    const response = await fetch('/moxyadminui/editpayloadfile?file=' + encodeURIComponent(filename), { cache: 'no-store' });
 
     let data = await response.text();
     try {

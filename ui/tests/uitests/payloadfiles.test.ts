@@ -105,8 +105,7 @@ test.describe('payload files tests', () => {
     await expect(page.locator('#footer-log')).toContainText('Saving example.json failed (500): disk full');
   });
 
-  test.fixme('should open a file whose name needs URL encoding', async ({ page }) => {
-    // editFile puts the name into the query string unencoded, so "+" becomes a space and "&" cuts it off
+  test('should open a file whose name needs URL encoding', async ({ page }) => {
     await openUI(page, { settings: { payloadFiles: ['a+b&c.json'] } });
     const files = await routeFiles(page, { 'a+b&c.json': '{"a":1}' });
 
@@ -117,8 +116,7 @@ test.describe('payload files tests', () => {
     expect(files.requested).toEqual(['a+b&c.json']);
   });
 
-  test.fixme('should open a file added to the archive after the page loaded', async ({ page }) => {
-    // editFileFromMock does not await listPayloadFiles, so editFile checks the file list from page load
+  test('should open a file added to the archive after the page loaded', async ({ page }) => {
     const ui = await openUI(page, { mocks: [fileMock('new.json')] });
     await routeFiles(page, { 'new.json': '{"a":1}' });
     await page.route('**/moxyadminui/settings', (route) => route.fulfill({
@@ -131,8 +129,8 @@ test.describe('payload files tests', () => {
     expect(ui.mocks.posted).toHaveLength(0);
   });
 
-  test.fixme('should work when the payload archive is empty', async ({ page }) => {
-    // Go marshals an empty file list as null and setPayloadFiles([...null]) throws, which also skips the freezetimems max
+  test('should work when the payload archive is empty', async ({ page }) => {
+    // Older moxy versions send null for an empty archive
     const ui = await openUI(page, { settings: { payloadFiles: null } });
 
     await editField(page, '#freezetimems_0', '600000');
