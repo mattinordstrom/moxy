@@ -230,7 +230,7 @@ func useProxyForReq(resWriter http.ResponseWriter, req *http.Request, objArr []m
 
 	for _, proxyEntity := range objArr {
 		if proxyEntity.Active && urlPartMatches(proxyEntity.URLPart, reqURL) {
-			newURL = strings.TrimRight(proxyEntity.Target, "/") + "/" + strings.TrimLeft(reqURL, "/")
+			newURL = joinTarget(proxyEntity.Target, reqURL)
 			rule = proxyEntity.URLPart
 			insecure = proxyEntity.Insecure
 
@@ -281,12 +281,16 @@ func useProxyForReq(resWriter http.ResponseWriter, req *http.Request, objArr []m
 	}
 
 	if newURL == "" {
-		newURL = DefaultRoute + reqURL
+		newURL = joinTarget(DefaultRoute, reqURL)
 		updateAdminWithLatest(reqURL+utils.RightArrow+newURL, utils.EventTypeProxy, map[string]any{})
 		fmt.Println(utils.GetProxyEventString(termURL, DefaultRoute, "", true))
 	}
 
 	forwardReq(resWriter, req, newURL, rule, insecure)
+}
+
+func joinTarget(target, reqURL string) string {
+	return strings.TrimRight(target, "/") + "/" + strings.TrimLeft(reqURL, "/")
 }
 
 func forwardReq(resWriter http.ResponseWriter, req *http.Request, newURL string, rule string, insecure bool) {

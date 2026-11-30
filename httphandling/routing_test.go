@@ -299,8 +299,6 @@ func TestBrokenDefFilesReturn500(t *testing.T) {
 
 //nolint:paralleltest // swaps the global def files and default route
 func TestDefaultRouteWithTrailingSlash(t *testing.T) {
-	t.Skip("bug: a default route ending in / is joined without trimming, so upstream gets //api/x (proxydef targets are trimmed)")
-
 	fallback, seen := recordingUpstream(t, "default")
 	setDefaultRoute(t, fallback.URL+"/", false)
 	useProxydef(t, []models.Proxy{})
