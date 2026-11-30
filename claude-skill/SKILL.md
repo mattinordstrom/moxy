@@ -69,7 +69,8 @@ These are the rules the request actually follows, and most surprises come from t
 - `usePayloadFromFile` picks the response: `false` sends `payload` (even `null`), `true` reads the file.
   Without it, the file is only read when `payload` is null or empty.
   `payloadFromFile` must be an **absolute path** and is read by moxy, not by you.
-- Mock responses are always sent as `application/json`.
+- Inline `payload` is sent as `application/json`. A `payloadFromFile` response gets its Content-Type
+  from the file extension (`.png`, `.xml`, `.css`, ...), so images and other non-JSON files work.
 
 ## Two things that will bite you
 

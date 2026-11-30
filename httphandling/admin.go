@@ -270,7 +270,7 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		resWriter.Header().Set("Content-Type", "application/json")
+		resWriter.Header().Set("Content-Type", jsonContentType)
 
 		_, err = resWriter.Write(jsonResponse)
 		if err != nil {

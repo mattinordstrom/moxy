@@ -56,7 +56,7 @@ func TestProxyKeepsContentLength(t *testing.T) {
 
 	body := `{"a":1}`
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/upstream/echo", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", jsonContentType)
 
 	httphandling.RootHandler(httptest.NewRecorder(), req)
 

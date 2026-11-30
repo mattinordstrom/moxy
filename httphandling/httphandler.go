@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -443,7 +445,7 @@ func serveMock(resWriter http.ResponseWriter, req *http.Request, mockEntity mode
 		return
 	}
 
-	resWriter.Header().Set("Content-Type", "application/json")
+	resWriter.Header().Set("Content-Type", mockContentType(mockEntity, body))
 	resWriter.WriteHeader(mockEntity.StatusCode)
 
 	_, err = resWriter.Write(body)
@@ -462,6 +464,8 @@ func serveMock(resWriter http.ResponseWriter, req *http.Request, mockEntity mode
 
 var errInvalidStatusCode = errors.New("invalid statuscode")
 
+const jsonContentType = "application/json"
+
 func mockBody(mockEntity models.Mock) ([]byte, string, error) {
 	if !utils.UsePayloadFromFile(mockEntity) {
 		body, err := json.Marshal(mockEntity.Payload)
@@ -478,6 +482,23 @@ func mockBody(mockEntity models.Mock) ([]byte, string, error) {
 	}
 
 	return body, mockEntity.PayloadFromFile, nil
+}
+
+func mockContentType(mockEntity models.Mock, body []byte) string {
+	if !utils.UsePayloadFromFile(mockEntity) {
+		return jsonContentType
+	}
+
+	if contentType := mime.TypeByExtension(filepath.Ext(mockEntity.PayloadFromFile)); contentType != "" {
+		return contentType
+	}
+
+	// Extensionless payload files used to always be sent as JSON, so keep that for JSON content
+	if json.Valid(body) {
+		return jsonContentType
+	}
+
+	return http.DetectContentType(body)
 }
 
 func reportMockError(resWriter http.ResponseWriter, entry LogEntry, err error) {

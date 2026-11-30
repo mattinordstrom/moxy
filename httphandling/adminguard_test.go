@@ -54,7 +54,7 @@ func TestAdminWriteRejectsOtherOrigins(t *testing.T) {
 	}
 
 	for name, headers := range tests {
-		headers["Content-Type"] = "application/json"
+		headers["Content-Type"] = jsonContentType
 		if res := adminRequest(t, http.MethodPost, adminHost, headers); res.Code != http.StatusForbidden {
 			t.Errorf("%s: expected 403, got %d", name, res.Code)
 		}

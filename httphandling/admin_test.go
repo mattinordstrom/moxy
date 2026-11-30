@@ -85,7 +85,7 @@ func postPayloadFileContent(t *testing.T, file, payload string) *httptest.Respon
 	req.RemoteAddr = localRemote
 	req.Host = adminHost
 	req.Header.Set(headerOrigin, "http://"+adminHost)
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", jsonContentType)
 
 	return testhelper.GetRecorder(req)
 }

@@ -149,7 +149,7 @@ func handleEventLogReq(resWriter http.ResponseWriter, req *http.Request) {
 		since = 0
 	}
 
-	resWriter.Header().Set("Content-Type", "application/json")
+	resWriter.Header().Set("Content-Type", jsonContentType)
 
 	err = json.NewEncoder(resWriter).Encode(eventsSince(since))
 	if err != nil {

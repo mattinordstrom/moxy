@@ -62,7 +62,7 @@ func checkSameOrigin(req *http.Request) error {
 // A JSON content type forces a CORS preflight, which other sites can't pass.
 func checkJSONContentType(req *http.Request) error {
 	mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
+	if err != nil || mediaType != jsonContentType {
 		return errContentTypeNotOK
 	}
 
