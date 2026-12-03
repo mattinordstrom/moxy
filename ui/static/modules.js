@@ -30,6 +30,9 @@ const MockDefModule = (() => {
         data.forEach((mock, i) => {
             if(mock.payload !== null && typeof mock.payload === 'object') {
                 mock.payload = JSONText.pretty(sources[i] ?? JSON.stringify(mock.payload));
+            } else if(typeof mock.payload === 'number') {
+                mock.payload = sources[i] ?? String(mock.payload);
+                mock.payloadIsNumber = true;
             } else if(typeof mock.payload === 'boolean') {
                 mock.payload = String(mock.payload);
             }
@@ -47,13 +50,13 @@ const MockDefModule = (() => {
         return JSON.stringify(parsed);
     }
 
-    const toJSON = () => '[' + mockDefs.map(({ payload, ...rest }) => {
+    const toJSON = () => '[' + mockDefs.map(({ payload, payloadIsNumber, ...rest }) => {
         const fields = JSON.stringify(rest);
         if(payload === undefined) {
             return fields;
         }
 
-        return fields.slice(0, -1) + (fields === '{}' ? '' : ',') + '"payload":' + payloadJSON(payload) + '}';
+        return fields.slice(0, -1) + (fields === '{}' ? '' : ',') + '"payload":' + (payloadIsNumber ? payload : payloadJSON(payload)) + '}';
     }).join(',') + ']';
 
     return { set, get, remove, parse, toJSON };

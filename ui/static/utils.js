@@ -132,6 +132,8 @@ const usesPayloadFromFile = (mock) => {
     return !!mock.payloadFromFile && [undefined, null, '', 'null'].includes(mock.payload);
 }
 
+const isJSONNumber = (text) => /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(text);
+
 const safelyParseJSON = (data) => {
     if (data === "null") return null;
     if (data === "true") return true;

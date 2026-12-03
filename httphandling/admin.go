@@ -170,19 +170,14 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 			}
 			defer req.Body.Close()
 
-			var data any
-			if reqURL == "/moxyadminui/mockdef" && !config.AppConfig.Admin.AutoSortJSONKeys {
-				data = &[]models.Mock{}
-			}
-
-			err = unmarshalKeepNumbers(jsonData, &data)
+			err = validateDefs(jsonName, jsonData)
 			if err != nil {
 				http.Error(resWriter, err.Error(), http.StatusBadRequest)
 
 				return
 			}
 
-			jsonData, err = json.MarshalIndent(data, "", "  ")
+			jsonData, err = formatDefs(jsonData)
 			if err != nil {
 				http.Error(resWriter, err.Error(), http.StatusInternalServerError)
 
@@ -342,14 +337,13 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 				filePath = reqData.File
 			}
 
-			absPath, err := filepath.Abs(filePath)
-			if err != nil {
-				http.Error(resWriter, "Invalid file path", http.StatusBadRequest)
+			if filePath == "" {
+				http.Error(resWriter, "Parameter 'file' not found", http.StatusBadRequest)
 
 				return
 			}
 
-			root, relPath, err := resolveInArchive(absPath)
+			root, relPath, err := resolveInArchive(filePath)
 			if err != nil {
 				writeArchivePathError(resWriter, err)
 
@@ -374,17 +368,14 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 
 			utils.ForgetCache()
 		} else {
-			queryParams := req.URL.Query()
-
-			value, exists := queryParams["file"]
-			if !exists {
-				log.Println("Parameter 'file' not found")
-				http.Error(resWriter, "Parameter 'file' not found", http.StatusInternalServerError)
+			file := req.URL.Query().Get("file")
+			if file == "" {
+				http.Error(resWriter, "Parameter 'file' not found", http.StatusBadRequest)
 
 				return
 			}
 
-			root, relPath, err := resolveInArchive(value[0])
+			root, relPath, err := resolveInArchive(file)
 			if err != nil {
 				writeArchivePathError(resWriter, err)
 
@@ -400,7 +391,56 @@ func handleAdminReq(resWriter http.ResponseWriter, req *http.Request) {
 	}
 }
 
-var errTrailingJSON = errors.New("unexpected data after the JSON value")
+var (
+	errTrailingJSON = errors.New("unexpected data after the JSON value")
+	errDefsNotList  = errors.New("must be a JSON list")
+)
+
+func validateDefs(jsonName string, data []byte) error {
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
+		return fmt.Errorf("%s %w", jsonName, errDefsNotList)
+	}
+
+	var target any = &[]models.Mock{}
+	if jsonName == "proxydef" {
+		target = &[]models.Proxy{}
+	}
+
+	err := unmarshalKeepNumbers(data, target)
+	if err != nil {
+		return fmt.Errorf("invalid %s: %w", jsonName, err)
+	}
+
+	return nil
+}
+
+// Without auto-sort the file is only reindented, so key order and fields moxy doesn't know about are kept.
+func formatDefs(data []byte) ([]byte, error) {
+	if config.AppConfig.Admin.AutoSortJSONKeys {
+		var parsed any
+
+		err := unmarshalKeepNumbers(data, &parsed)
+		if err != nil {
+			return nil, err
+		}
+
+		formatted, err := json.MarshalIndent(parsed, "", "  ")
+		if err != nil {
+			return nil, fmt.Errorf("format json: %w", err)
+		}
+
+		return formatted, nil
+	}
+
+	var buf bytes.Buffer
+
+	err := json.Indent(&buf, data, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("format json: %w", err)
+	}
+
+	return buf.Bytes(), nil
+}
 
 // UseNumber keeps big ints and number formatting intact when the keys are re-sorted through a map.
 func unmarshalKeepNumbers(data []byte, target any) error {
@@ -433,7 +473,7 @@ func resolveInArchive(path string) (*os.Root, string, error) {
 	}
 
 	relPath, err := filepath.Rel(basePath, path)
-	if err != nil || !filepath.IsLocal(relPath) {
+	if err != nil || !filepath.IsLocal(relPath) || relPath == "." {
 		return nil, "", errOutsideArchive
 	}
 

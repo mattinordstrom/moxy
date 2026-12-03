@@ -137,4 +137,61 @@ test.describe('mock editing tests', () => {
     expect(ui.mocks.saved()[0].payloadFromFile).toBe('/home/me/payloads/a.json');
     expect(ui.mocks.posted.join()).not.toContain('~/');
   });
+  for (const source of ['1.10', '12345678901234567890', '-2.5e10']) {
+    test(`should save a typed ${source} payload exactly as typed`, async ({ page }) => {
+      const ui = await openUI(page);
+
+      await editField(page, '#payload_0', ` ${source}\n`);
+
+      await expect.poll(() => ui.mocks.posted.length).toBe(1);
+      expect(ui.mocks.posted[0]).toContain(`"payload":${source}}`);
+    });
+  }
+
+  test('should keep a numeric payload from disk unchanged when another field is saved', async ({ page }) => {
+    const disk = '[{"active":true,"comment":"n","method":"GET","urlpart":"/api/n","statuscode":200,"freezetimems":0,"payload":12345678901234567890.10,"payloadFromFile":""}]';
+    const ui = await openUI(page, { mocks: disk });
+    await expect(page.locator('#payload_0')).toHaveValue('12345678901234567890.10');
+
+    await editField(page, '#comment_mock_0', 'changed');
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.posted[0]).toContain('"payload":12345678901234567890.10}');
+    expect(ui.mocks.posted[0]).not.toContain('payloadIsNumber');
+  });
+
+  test('should save text that only looks numeric as a string', async ({ page }) => {
+    const ui = await openUI(page);
+
+    await editField(page, '#payload_0', '0x1F');
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].payload).toBe('0x1F');
+  });
+
+  test('should show a method outside the list instead of GET and keep it', async ({ page }) => {
+    const ui = await openUI(page, { mocks: [mockDef({ method: 'HEAD' })] });
+
+    await expect(page.locator('#method_0')).toHaveValue('HEAD');
+
+    await editField(page, '#comment_mock_0', 'changed');
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].method).toBe('HEAD');
+
+    await page.locator('#method_0').selectOption('GET');
+    await expect.poll(() => ui.mocks.posted.length).toBe(2);
+    expect(ui.mocks.saved()[0].method).toBe('GET');
+  });
+
+  test('should render every element id once with both mocks and proxies', async ({ page }) => {
+    await openUI(page, { mocks: two, proxies: [{ active: true, urlpart: '/api', target: 'http://localhost:8080', verbose: false }] });
+    await expect(page.locator('#comment_proxy_0')).toBeVisible();
+
+    const duplicates = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+      return ids.filter((id, i) => ids.indexOf(id) !== i);
+    });
+
+    expect(duplicates).toEqual([]);
+  });
 });

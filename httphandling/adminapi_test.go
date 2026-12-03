@@ -176,6 +176,64 @@ func TestAdminRejectsInvalidJSONWithoutWriting(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // changes the working directory and swaps the global config
+func TestAdminRejectsDefsThatAreNotMocksOrProxies(t *testing.T) {
+	useAdminDir(t)
+
+	for _, autoSort := range []bool{false, true} {
+		useAutoSort(t, autoSort)
+
+		for url, body := range map[string]string{
+			mockdefURL + " object":  `{}`,
+			mockdefURL + " null":    " null\n",
+			mockdefURL + " field":   `[{"statuscode":"ok"}]`,
+			proxydefURL + " object": `{}`,
+			proxydefURL + " field":  `[{"active":"yes"}]`,
+		} {
+			path, file := strings.Fields(url)[0], strings.TrimPrefix(strings.Fields(url)[0], "/moxyadminui/")+".json"
+			before := readFile(t, file)
+
+			if res := postAdmin(t, path, body); res.Code != http.StatusBadRequest {
+				t.Errorf("auto-sort %v, %s %s: expected 400, got %d", autoSort, path, body, res.Code)
+			}
+
+			if after := readFile(t, file); after != before {
+				t.Errorf("auto-sort %v, %s: expected %s untouched, got %q", autoSort, path, file, after)
+			}
+		}
+	}
+
+	if res := getMock(t, "/api/anything"); res.Code == http.StatusInternalServerError {
+		t.Errorf("expected requests to keep working after rejected saves, got %d %q", res.Code, res.Body.String())
+	}
+}
+
+//nolint:paralleltest // changes the working directory and swaps the global config
+func TestAdminSaveWithoutAutoSortKeepsFieldsAndOrder(t *testing.T) {
+	useAdminDir(t)
+	useAutoSort(t, false)
+
+	mocks := `[{"urlpart":"/api/x","method":"GET","active":true,"myNote":"keep me","payload":{"b":1,"a":"<&>"}}]`
+	if res := postAdmin(t, mockdefURL, mocks); res.Code != http.StatusOK {
+		t.Fatalf("expected the save to succeed, got %d %q", res.Code, res.Body.String())
+	}
+
+	want := "[\n  {\n    \"urlpart\": \"/api/x\",\n    \"method\": \"GET\",\n    \"active\": true,\n    \"myNote\": \"keep me\",\n" +
+		"    \"payload\": {\n      \"b\": 1,\n      \"a\": \"<&>\"\n    }\n  }\n]"
+	if got := readFile(t, "mockdef.json"); got != want {
+		t.Errorf("expected fields, key order and text kept, got %q", got)
+	}
+
+	proxies := `[{"urlpart":"/api","target":"http://localhost:8080","extra":1}]`
+	if res := postAdmin(t, proxydefURL, proxies); res.Code != http.StatusOK {
+		t.Fatalf("expected the save to succeed, got %d %q", res.Code, res.Body.String())
+	}
+
+	if got := readFile(t, "proxydef.json"); !strings.Contains(got, "\"urlpart\": \"/api\",\n    \"target\"") || !strings.Contains(got, `"extra": 1`) {
+		t.Errorf("expected proxy key order and unknown fields kept, got %q", got)
+	}
+}
+
 //nolint:paralleltest // changes the working directory
 func TestAdminUISettingsRoundTrip(t *testing.T) {
 	useAdminDir(t)
@@ -255,6 +313,27 @@ func TestPayloadFileSaveIsServedRightAway(t *testing.T) {
 	}
 }
 
+func TestPayloadFileRelativePathIsInTheArchive(t *testing.T) {
+	archive, _ := setupArchive(t)
+	t.Chdir(t.TempDir())
+
+	if res := postPayloadFileContent(t, "ok.json", `{"saved":1}`); res.Code != http.StatusOK {
+		t.Fatalf("expected the save to succeed, got %d %q", res.Code, res.Body.String())
+	}
+
+	if got := readFile(t, filepath.Join(archive, "ok.json")); got != "{\n  \"saved\": 1\n}" {
+		t.Errorf("expected the archive's ok.json to be written, got %q", got)
+	}
+
+	if _, err := os.Stat("ok.json"); !os.IsNotExist(err) {
+		t.Errorf("expected nothing written to the working directory, got %v", err)
+	}
+
+	if res := getPayloadFile(t, "ok.json"); res.Body.String() != "{\n  \"saved\": 1\n}" {
+		t.Errorf("expected GET to read the same file, got %q", res.Body.String())
+	}
+}
+
 //nolint:paralleltest // swaps the global archive path
 func TestPayloadFileRejectsBadRequests(t *testing.T) {
 	archive, _ := setupArchive(t)
@@ -268,8 +347,16 @@ func TestPayloadFileRejectsBadRequests(t *testing.T) {
 		t.Errorf("expected ok.json untouched, got %q", got)
 	}
 
-	if res := getAdmin(t, payloadFileURL); res.Code == http.StatusOK {
-		t.Errorf("expected a request without file to fail, got %d", res.Code)
+	for _, path := range []string{payloadFileURL, payloadFileURL + "?file="} {
+		if res := getAdmin(t, path); res.Code != http.StatusBadRequest {
+			t.Errorf("%s: expected 400 without a file, got %d", path, res.Code)
+		}
+	}
+
+	for _, file := range []string{"", archive, archive + "/"} {
+		if res := postPayloadFileContent(t, file, `{}`); res.Code != http.StatusBadRequest {
+			t.Errorf("POST file %q: expected 400, got %d %q", file, res.Code, res.Body.String())
+		}
 	}
 
 	if res := getPayloadFile(t, "missing.json"); res.Code != http.StatusNotFound {

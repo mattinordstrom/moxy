@@ -307,11 +307,7 @@ const renderMockdefs = () => {
                 <div class="mock-obj"><label for="active_mock_${i}">active:</label><input onclick="updateMockdef(this)" class="cbox" type="checkbox" name="active_mock_${i}" id="active_mock_${i}" ${mockEntityData['active'] ? "checked" : ""}></input></div>
                 <div class="mock-obj mock_compact_exclude"><label for="freezetimems_${i}">freezetimems:</label><input onchange="updateMockdef(this)" type="number" name="freezetimems_${i}" id="freezetimems_${i}" value="${escapeHTML(mockEntityData['freezetimems'])}"></input></div>
                 <div class="mock-obj"><label for="method_${i}">method:</label><select onchange="updateMockdef(this)" class="slct" name="method_${i}" id="method_${i}">
-                    <option value="GET" ${mockEntityData['method'] === "GET" ? "selected" : ""}>GET</option>
-                    <option value="POST" ${mockEntityData['method'] === "POST" ? "selected" : ""}>POST</option>
-                    <option value="PUT" ${mockEntityData['method'] === "PUT" ? "selected" : ""}>PUT</option>
-                    <option value="DELETE" ${mockEntityData['method'] === "DELETE" ? "selected" : ""}>DELETE</option>
-                    <option value="PATCH" ${mockEntityData['method'] === "PATCH" ? "selected" : ""}>PATCH</option>
+                    ${methodOptions(mockEntityData['method'])}
                     </select>
                 </div>`;
 
@@ -366,7 +362,7 @@ const renderProxydefs = () => {
                         <div><button class="small-btn" onclick="moveProxy(this)" id="moveproxy_up_btn_${i}"><i class="fa-solid fa-angle-up"></i></button></div>
                         <div><button class="small-btn" onclick="moveProxy(this)" id="moveproxy_down_btn_${i}"><i class="fa-solid fa-angle-down"></i></button></div>
                         <div><button class="small-btn" onclick="moveProxy(this)" id="moveproxy_last_btn_${i}"><i class="fa-solid fa-angles-down"></i></button></div>
-                        <div><button class="small-btn small-btn-close" onclick="removeProxy(this)" id="x_btn_${i}"><i class="fa-solid fa-xmark"></i></button></div>
+                        <div><button class="small-btn small-btn-close" onclick="removeProxy(this)" id="x_proxy_btn_${i}"><i class="fa-solid fa-xmark"></i></button></div>
                     </div>
                 </div>
                 <div class="proxy-obj"><label for="active_proxy_${i}">active:</label><input onclick="updateProxydef(this)" class="cbox" type="checkbox" name="active_proxy_${i}" id="active_proxy_${i}" ${proxyEntityData['active'] ? "checked" : ""}></input></div>    
@@ -661,10 +657,6 @@ const mockFieldValue = (el, name) => {
     }
 
     if(tag === "textarea") {
-        if(name === "payload" && !isNaN(el.value) && el.value !== "") {
-            return parseFloat(el.value);
-        }
-
         if(name === "payloadFromFile" && el.value.startsWith('~')) {
             alert('Absolute path cannot start with ~');
             return undefined;
@@ -676,12 +668,30 @@ const mockFieldValue = (el, name) => {
 
 const updateMockdef = (el) => {
     const name = el.id.split('_')[0];
+    const index = Number(el.id.split('_').slice(-1)[0]);
+
+    // A number is kept as its source text, since parsing it would change big ints and 1.10
+    if(name === 'payload') {
+        const isNumber = isJSONNumber(el.value.trim());
+        return updateDefFields('mock', index, { payload: isNumber ? el.value.trim() : el.value, payloadIsNumber: isNumber });
+    }
+
     const value = mockFieldValue(el, name);
     if(value === undefined) {
         return;
     }
 
-    return updateDef('mock', Number(el.id.split('_').slice(-1)[0]), name, value);
+    return updateDef('mock', index, name, value);
+}
+
+const MOCK_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
+
+// A method the list doesn't have, like HEAD, is still shown instead of falling back to GET
+const methodOptions = (current) => {
+    const methods = (current && !MOCK_METHODS.includes(current)) ? [...MOCK_METHODS, current] : MOCK_METHODS;
+
+    return methods.map((method) =>
+        `<option value="${escapeHTML(method)}" ${method === current ? "selected" : ""}>${escapeHTML(method)}</option>`).join('');
 }
 
 const payloadSourceRadio = (i, source, checked) =>

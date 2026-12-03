@@ -19,7 +19,7 @@ test.describe('proxy editing tests', () => {
   test('should remove the clicked proxy and not the mock with the same index', async ({ page }) => {
     const ui = await openUI(page, { mocks: [mockDef()], proxies: two });
 
-    await page.locator('#proxy-content-container #x_btn_1').click();
+    await page.locator('#x_proxy_btn_1').click();
 
     await expect.poll(() => ui.proxies.posted.length).toBe(1);
     expect(ui.proxies.saved()).toEqual([two[0]]);
