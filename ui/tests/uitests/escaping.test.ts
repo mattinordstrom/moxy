@@ -100,4 +100,17 @@ test.describe('escaping tests', () => {
     expect(requested).toHaveLength(1);
     await expectNoXSS(page);
   });
+
+  test('should set a hostile payload file path with Use this as text', async ({ page }) => {
+    const name = ATTR_XSS + '.json';
+    const ui = await openUI(page, { settings: { payloadPath: '/tmp/' + XSS + '/', payloadFiles: [name] } });
+    await page.route(/\/moxyadminui\/editpayloadfile/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+
+    await page.locator('#mock_file_edit_0').click();
+    await page.getByRole('button', { name: 'Use this' }).click();
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    expect(ui.mocks.saved()[0].payloadFromFile).toBe('/tmp/' + XSS + '/' + name);
+    await expectNoXSS(page);
+  });
 });

@@ -450,6 +450,8 @@ const showOnlyMocks = (forceActive) => {
     
 }
 
+let payloadFileTarget = null;
+
 const editFileFromMock = async (el) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -458,6 +460,7 @@ const editFileFromMock = async (el) => {
     }
 
     const index = Number(el.id.split('_').slice(-1)[0]);
+    payloadFileTarget = index;
     const fullPath = document.getElementById('payloadFromFile_'+index).value;
 
     if(await listPayloadFiles('edit_file_btn')) {
@@ -469,6 +472,10 @@ const listPayloadFiles = async (evtSource) => {
     if(document.getElementById('payloadFiles').style.display === 'block' && evtSource === 'payload_files_btn') {
         closeListPayloadFiles();
         return false;
+    }
+
+    if(evtSource === 'payload_files_btn') {
+        payloadFileTarget = null;
     }
 
     document.getElementById('payload_files_btn_bullet').classList.toggle('action-btn-bullet-active');
@@ -487,6 +494,7 @@ const listPayloadFiles = async (evtSource) => {
                 <div style="min-width:275px">${escapeHTML(file)}</div>
                 &nbsp;&nbsp;<button onclick="navigator.clipboard.writeText(${escapeHTML(JSON.stringify(PayloadFromFileModule.getPayloadPath() + file))})">Copy full path</button>
                 &nbsp;&nbsp;<button onclick="editFile(this, ${escapeHTML(JSON.stringify(PayloadFromFileModule.getPayloadPath() + file))})">Edit file</button>
+                ${payloadFileTarget === null ? '' : `&nbsp;&nbsp;<button onclick="usePayloadFile(${escapeHTML(JSON.stringify(PayloadFromFileModule.getPayloadPath() + file))})">Use this</button>`}
             </div><br />
         `;
     });
@@ -545,6 +553,7 @@ const updatePayloadFile = async (el) => {
 }
 
 const closeListPayloadFiles = () => {
+    payloadFileTarget = null;
     document.getElementById('payloadFiles').style.display = 'none';
     document.getElementById('payload_files_btn_bullet').classList.toggle('action-btn-bullet-active');
 }
@@ -597,7 +606,9 @@ const removeMock = (el) => removeDef('mock', el);
 
 const removeProxy = (el) => removeDef('proxy', el);
 
-const updateDef = async (type, index, name, value) => {
+const updateDef = (type, index, name, value) => updateDefFields(type, index, { [name]: value });
+
+const updateDefFields = async (type, index, fields) => {
     const state = await syncWithDisk(type);
     if(state === null) {
         return;
@@ -614,7 +625,7 @@ const updateDef = async (type, index, name, value) => {
         defs[index].usePayloadFromFile = usesPayloadFromFile(defs[index]);
     }
 
-    defs[index][name] = value;
+    Object.assign(defs[index], fields);
     setDefs(type, defs);
 
     if(state === 'changed') {
@@ -684,6 +695,23 @@ const setPayloadSource = (el) => {
     document.getElementById('payloadfromfileobj_' + index).classList.toggle('payload-unused', !useFile);
 
     return updateDef('mock', index, 'usePayloadFromFile', useFile);
+}
+
+const usePayloadFile = async (fullPath) => {
+    const index = payloadFileTarget;
+    if(index === null) {
+        return;
+    }
+
+    await updateDefFields('mock', index, { payloadFromFile: fullPath, usePayloadFromFile: true });
+
+    const mock = getDefs('mock')[index];
+    if(mock && mock.payloadFromFile === fullPath) {
+        rerenderDefs('mock');
+        logInfo('payloadFromFile set to ' + fullPath);
+    }
+
+    editFile(null, fullPath);
 }
 
 const updateProxydef = (el) => {

@@ -140,4 +140,50 @@ test.describe('payload files tests', () => {
     await page.getByRole('button', { name: 'Payload files' }).click();
     await expect(page.locator('#payloadFiles')).toBeVisible();
   });
+  test('should set a mock to use a file from the archive with Use this', async ({ page }) => {
+    const ui = await openUI(page, {
+      mocks: [mockDef({ payload: { inline: true }, payloadFromFile: '', usePayloadFromFile: false })],
+      settings: { payloadFiles: ['a.json', 'b.json'] },
+    });
+    const files = await routeFiles(page, { 'b.json': '{"b":1}' });
+
+    await page.locator('#mock_file_edit_0').click();
+    await expect(page.getByRole('button', { name: 'Use this' })).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Use this' }).nth(1).click();
+
+    await expect.poll(() => ui.mocks.posted.length).toBe(1);
+    const saved = ui.mocks.saved()[0];
+    expect(saved.payloadFromFile).toBe(PAYLOAD_PATH + 'b.json');
+    expect(saved.usePayloadFromFile).toBe(true);
+    expect(saved.payload).toEqual({ inline: true });
+
+    await expect(page.locator('#payloadFromFile_0')).toHaveValue(PAYLOAD_PATH + 'b.json');
+    await expect(page.locator('#payloadsource_file_0')).toBeChecked();
+    await expect(page.locator('#editfiletitle')).toHaveText('b.json');
+    expect(files.requested).toEqual(['b.json']);
+  });
+
+  test('should not offer Use this when opened from the header', async ({ page }) => {
+    await openUI(page, { settings: { payloadFiles: ['a.json'] } });
+
+    await page.getByRole('button', { name: 'Payload files' }).click();
+
+    await expect(page.getByRole('button', { name: 'Edit file' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Use this' })).toHaveCount(0);
+  });
+
+  test('should forget the mock once the modal is closed', async ({ page }) => {
+    await openUI(page, { mocks: [fileMock('a.json')], settings: { payloadFiles: ['a.json'] } });
+    await routeFiles(page, { 'a.json': '{}' });
+
+    await page.locator('#mock_file_edit_0').click();
+    await expect(page.getByRole('button', { name: 'Use this' })).toHaveCount(1);
+    await page.locator('#close-list-payloadfiles').click();
+
+    await page.getByRole('button', { name: 'Payload files' }).click();
+
+    await expect(page.getByRole('button', { name: 'Edit file' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Use this' })).toHaveCount(0);
+  });
 });
